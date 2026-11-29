@@ -1,4 +1,4 @@
-package com.example.personal_agent
+package com.rana.agent
 
 import io.flutter.embedding.android.FlutterActivity
 

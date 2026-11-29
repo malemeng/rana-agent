@@ -20,6 +20,7 @@ dependencies = [
   "cryptography>=43,<47",
   "croniter>=3,<7",
   "python-multipart>=0.0.17,<1",
+  "openai-agents>=0.26,<1",
 ]
 
 [project.optional-dependencies]
@@ -35,8 +36,8 @@ dev = [
 where = ["server"]
 
 [tool.pytest.ini_options]
-pythonpath = ["server"]
-testpaths = ["server/tests", "executor/tests"]
+pythonpath = ["server", "."]
+testpaths = ["server/tests", "executor/tests", "rana/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-q"

@@ -1,19 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import 'app.dart';
-import 'app/providers.dart';
+import 'rana/ui/rana_app.dart';
 
+/// 新的入口：不再需要登录态和 ProviderScope，服务地址存在本地设置里。
+///
+/// 旧界面（`app.dart` + `features/*`）保留在仓库里作为对照，但不再被 main 引用。
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final preferences = await SharedPreferences.getInstance();
-  runApp(
-    ProviderScope(
-      overrides: <Override>[
-        sharedPreferencesProvider.overrideWithValue(preferences),
-      ],
-      child: const RanaAgentApp(),
-    ),
-  );
+  runApp(const RanaApp());
 }

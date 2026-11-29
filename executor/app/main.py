@@ -5,7 +5,7 @@ from pathlib import Path
 from app.config import Settings, get_settings
 from app.errors import ToolError
 from app.log_redaction import install_log_redaction
-from app.models import ExecuteRequest, ToolResult
+from app.models import CancelRequest, ExecuteRequest, ToolResult
 from app.security import require_bearer_token
 from app.service import ExecutorService
 from fastapi import Depends, FastAPI, HTTPException
@@ -44,6 +44,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     async def execute(request: ExecuteRequest) -> ToolResult:
         return await application.state.service.execute(request)
+
+    @application.post(
+        "/api/v1/cancel",
+        dependencies=[Depends(require_bearer_token)],
+        tags=["executor"],
+    )
+    async def cancel(request: CancelRequest) -> dict[str, int]:
+        """打断某个 task：掐掉它正在跑的子进程，避免客户端断开后留下孤儿。"""
+        killed = await application.state.service.cancel(request.task_id)
+        return {"killed": killed}
 
     @application.get(
         "/api/v1/artifacts/{task_id}/{path:path}",

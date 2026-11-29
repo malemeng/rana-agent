@@ -28,3 +28,13 @@ app/android/local.properties
 .idea/
 .DS_Store
 Thumbs.db
+# 重做过程中的中间产物
+build/
+spike/*.log
+spike/*.wav
+spike/*.pcm
+spike/_ws/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+spike/_sandbox/

@@ -22,6 +22,12 @@ class ErrorBody(BaseModel):
     details: dict[str, Any] | None = None
 
 
+class CancelRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str = Field(pattern=TASK_ID_PATTERN)
+
+
 class ToolResult(BaseModel):
     task_id: str
     tool: str

@@ -14,6 +14,16 @@ class ShellTool:
     def __init__(self, workspace: WorkspaceStore, output_limit: int) -> None:
         self.workspace = workspace
         self.output_limit = output_limit
+        # task_id -> 正在跑的进程，供 /cancel 在被打断时收回
+        self._running: dict[str, set[asyncio.subprocess.Process]] = {}
+
+    async def cancel(self, task_id: str) -> int:
+        """掐掉某个 task 正在跑的所有子进程，返回处理数量。"""
+        processes = list(self._running.get(task_id, ()))
+        for process in processes:
+            await self._kill_process(process)
+        self._running.pop(task_id, None)
+        return len(processes)
 
     @staticmethod
     def _parse_command(arguments: dict[str, Any]) -> list[str]:
@@ -74,7 +84,20 @@ class ShellTool:
             if os.name == "posix":
                 os.killpg(process.pid, signal.SIGKILL)
             else:
-                process.kill()
+                # Windows 上只 kill 直接子进程会留下孙进程（cmd /c ping 的 ping），
+                # 必须按进程树杀。
+                killer = await asyncio.create_subprocess_exec(
+                    "taskkill",
+                    "/F",
+                    "/T",
+                    "/PID",
+                    str(process.pid),
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.DEVNULL,
+                )
+                await killer.wait()
+                if process.returncode is None:
+                    process.kill()
         except ProcessLookupError:
             pass
         await process.wait()
@@ -115,6 +138,7 @@ class ShellTool:
         stdout_task = asyncio.create_task(self._read_stream(process.stdout))
         stderr_task = asyncio.create_task(self._read_stream(process.stderr))
         timed_out = False
+        self._running.setdefault(task_id, set()).add(process)
         try:
             exit_code = await asyncio.wait_for(process.wait(), timeout=timeout)
         except TimeoutError:
@@ -125,6 +149,8 @@ class ShellTool:
             await self._kill_process(process)
             await asyncio.gather(stdout_task, stderr_task)
             raise
+        finally:
+            self._running.get(task_id, set()).discard(process)
 
         stdout, stdout_bytes, stdout_truncated = await stdout_task
         stderr, stderr_bytes, stderr_truncated = await stderr_task

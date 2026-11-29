@@ -114,3 +114,7 @@ class ExecutorService:
 
     async def close(self) -> None:
         await self.browser.close()
+
+    async def cancel(self, task_id: str) -> int:
+        """打断某个 task：掐掉它正在跑的子进程。"""
+        return await self.shell.cancel(task_id)

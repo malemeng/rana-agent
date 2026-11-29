@@ -1,7 +1,60 @@
 name: ${COMPOSE_PROJECT_NAME:-rana-agent}
 
 services:
+  rana:
+    image: ${RANA_IMAGE:-rana-agent-rana}:${IMAGE_TAG:-0.2.0}
+    build:
+      context: .
+      dockerfile: deploy/rana.Dockerfile
+    env_file:
+      - .env
+    environment:
+      AGENT_AI_PROVIDER: ${AGENT_AI_PROVIDER:-mimo}
+      AGENT_EXECUTOR_BASE_URL: http://executor:8081
+      EXECUTOR_TOKEN: ${AGENT_EXECUTOR_TOKEN:?Set AGENT_EXECUTOR_TOKEN in .env}
+      RANA_DB: /data/rana.sqlite
+      RANA_MEMORY_DB: /data/rana_memory.sqlite
+      RANA_TASKS_DB: /data/rana_tasks.sqlite
+    ports:
+      - "${SERVER_BIND_IP:-0.0.0.0}:${SERVER_PORT:-8088}:8088"
+    depends_on:
+      executor:
+        condition: service_healthy
+    volumes:
+      - rana_data:/data
+    networks:
+      - frontend
+      - backend
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: ${RANA_CPU_LIMIT:-2.0}
+          memory: ${RANA_MEMORY_LIMIT:-2g}
+        reservations:
+          cpus: 0.25
+          memory: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # 旧服务端：封存用。默认不启动，需要回滚时 `--profile legacy` 拉起。
   server:
+    profiles:
+      - legacy
     image: ${SERVER_IMAGE:-rana-agent-server}:${IMAGE_TAG:-0.1.0}
     build:
       context: .
@@ -107,14 +160,14 @@ services:
       - watchdog
     environment:
       WATCHDOG_CONTAINER_PREFIX: ${COMPOSE_PROJECT_NAME:-rana-agent}
-      WATCHDOG_SERVER_URL: http://server:8080/readyz
+      WATCHDOG_SERVER_URL: http://rana:8088/healthz
       WATCHDOG_EXECUTOR_URL: http://executor:8081/healthz
       WATCHDOG_INTERVAL_SECONDS: ${WATCHDOG_INTERVAL_SECONDS:-30}
       WATCHDOG_FAILURE_THRESHOLD: ${WATCHDOG_FAILURE_THRESHOLD:-3}
       WATCHDOG_COOLDOWN_SECONDS: ${WATCHDOG_COOLDOWN_SECONDS:-300}
       WATCHDOG_MAX_RESTARTS: ${WATCHDOG_MAX_RESTARTS:-3}
     depends_on:
-      server:
+      rana:
         condition: service_healthy
       executor:
         condition: service_healthy
@@ -141,6 +194,7 @@ services:
         max-file: "2"
 
 volumes:
+  rana_data:
   agent_data:
   executor_data:
 
